@@ -1,0 +1,66 @@
+import cv2
+import numpy as np
+def manual_intensity_transform_vf7():
+    # 1. Đọc ảnh vf7.jpg (Chế độ ảnh xám để dễ quan sát biến đổi cường độ)
+    filename = 'vf7.jpg'
+    img = cv2.imread(filename, 0)
+    # Kiểm tra xem ảnh có tồn tại không
+    if img is None:
+        print(f"Lỗi: Không tìm thấy file '{filename}'. Hãy chắc chắn file ảnh nằm cùng thư mục code.")
+        return
+    print(f"Đang xử lý ảnh: {filename} kích thước {img.shape}")
+    # ========================================================
+    # PHẦN 1: BIẾN ĐỔI ÂM BẢN (NEGATIVE)
+    # Công thức: s = L - 1 - r (với L=256 thì s = 255 - r)
+    # ========================================================
+    # Thay vì dùng vòng lặp for (rất chậm), ta dùng toán tử của numpy (-)
+    # Numpy sẽ tự động trừ từng pixel một.
+    img_negative = 255 - img
+    # ========================================================
+    # PHẦN 2: BIẾN ĐỔI LOG (LOG TRANSFORMATION)
+    # Công thức: s = c * log(1 + r)
+    # ========================================================
+    # Bước 2.1: Chuyển sang float để tính log không bị lỗi số học
+    r_float = img.astype(np.float32)
+    # Bước 2.2: Tính hằng số c để scale giá trị về 0-255
+    # c = 255 / log(1 + max_pixel_value)
+    c = 255 / np.log(1 + np.max(r_float))
+    # Bước 2.3: Áp dụng công thức
+    s_log = c * np.log(1 + r_float)
+    # Bước 2.4: Chuyển lại về dạng số nguyên (uint8) để hiển thị
+    img_log = np.array(s_log, dtype=np.uint8)
+    # ========================================================
+    # PHẦN 3: BIẾN ĐỔI GAMMA (POWER-LAW)
+    # Công thức: s = c * r^gamma
+    # ========================================================
+    gamma = 0.5  # < 1 làm sáng ảnh, > 1 làm tối ảnh
+    # Bước 3.1: Chuẩn hóa pixel về khoảng [0, 1] trước khi lũy thừa
+    # Nếu không chuẩn hóa, việc lũy thừa số lớn (vd 200^2) sẽ bị tràn số
+    r_normalized = img / 255.0
+    # Bước 3.2: Tính lũy thừa
+    s_gamma = r_normalized ** gamma
+    # Bước 3.3: Scale lại về 0-255
+    s_gamma = s_gamma * 255
+    # Bước 3.4: Chuyển về uint8
+    img_gamma = np.array(s_gamma, dtype=np.uint8)
+    # ========================================================
+    # HIỂN THỊ KẾT QUẢ (Không dùng Matplotlib)
+    # ========================================================
+    # Thêm chữ vào ảnh để dễ phân biệt
+    cv2.putText(img, "Goc (Original)", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    cv2.putText(img_negative, "Am ban (Negative)", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2) # Chữ đen cho nền trắng
+    cv2.putText(img_log, "Log Transform", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    cv2.putText(img_gamma, f"Gamma (y={gamma})", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    # Ghép các ảnh lại thành một lưới 2x2 để hiển thị chung 1 cửa sổ
+    # Lưu ý: Yêu cầu các ảnh phải cùng kích thước
+    row1 = cv2.hconcat([img, img_negative])      # Nối ngang hàng 1
+    row2 = cv2.hconcat([img_log, img_gamma])     # Nối ngang hàng 2
+    final_result = cv2.vconcat([row1, row2])     # Nối dọc 2 hàng
+    # Resize lại cửa sổ nếu ảnh quá to (tùy chọn)
+    # final_result = cv2.resize(final_result, (0,0), fx=0.5, fy=0.5) 
+    cv2.imshow(f"Ket qua bien doi cuong do - {filename}", final_result)
+    print("Đã hiển thị ảnh. Nhấn phím bất kỳ trên cửa sổ ảnh để thoát.")
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+if __name__ == "__main__":
+    manual_intensity_transform_vf7()
