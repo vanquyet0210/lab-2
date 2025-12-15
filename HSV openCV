@@ -1,0 +1,57 @@
+import cv2
+import numpy as np
+def opencv_intensity_transform_vf7():
+    filename = 'vf7.jpg'
+    img = cv2.imread(filename, 0) # Đọc ảnh xám
+    if img is None:
+        print(f"Lỗi: Không tìm thấy file '{filename}'")
+        return
+    print("Đang xử lý bằng thư viện OpenCV...")
+    # ========================================================
+    # 1. ÂM BẢN: cv2.bitwise_not
+    # ========================================================
+    # Hàm này thao tác trên bit, cực nhanh
+    img_negative = cv2.bitwise_not(img)
+    # ========================================================
+    # 2. LOG TRANSFORM: cv2.log
+    # ========================================================
+    # OpenCV log yêu cầu đầu vào là float32
+    img_float = np.float32(img)
+    # Tính log: kết quả vẫn là float
+    img_log_float = cv2.log(1 + img_float) 
+    # Chuẩn hóa (Normalize) về khoảng 0-255
+    # cv2.NORM_MINMAX: Giãn giá trị nhỏ nhất về 0, lớn nhất về 255
+    img_log_normalized = cv2.normalize(img_log_float, None, 0, 255, cv2.NORM_MINMAX)
+    # Chuyển về uint8 để hiển thị
+    img_log = cv2.convertScaleAbs(img_log_normalized)
+    # ========================================================
+    # 3. GAMMA CORRECTION: cv2.LUT (Look-Up Table)
+    # ========================================================
+    gamma = 0.5 # < 1: Sáng lên, > 1: Tối đi
+    # Bước A: Tạo bảng tra (Look-up Table)
+    # Tạo mảng 256 phần tử, giá trị từ 0 đến 255
+    # Tính toán công thức Gamma cho 256 giá trị này một lần duy nhất
+    lut_table = np.array([((i / 255.0) ** gamma) * 255 
+                          for i in np.arange(0, 256)]).astype("uint8")
+    
+    # Bước B: Áp dụng bảng tra vào ảnh
+    # Hàm này sẽ lấy giá trị pixel của img làm chỉ mục (index) để lấy giá trị mới từ lut_table
+    img_gamma = cv2.LUT(img, lut_table)
+    # ========================================================
+    # HIỂN THỊ KẾT QUẢ
+    # ========================================================
+    # Thêm text chú thích
+    cv2.putText(img, "Original", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255), 2)
+    cv2.putText(img_negative, "cv2.bitwise_not", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0), 2)
+    cv2.putText(img_log, "cv2.log", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255), 2)
+    cv2.putText(img_gamma, f"cv2.LUT (g={gamma})", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255), 2)
+    # Ghép ảnh
+    row1 = cv2.hconcat([img, img_negative])
+    row2 = cv2.hconcat([img_log, img_gamma])
+    final_result = cv2.vconcat([row1, row2])
+    cv2.imshow('OpenCV Intensity Transformations', final_result)
+    print("Đã xong! Nhấn phím bất kỳ để thoát.")
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+if __name__ == "__main__":
+    opencv_intensity_transform_vf7()
